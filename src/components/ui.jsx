@@ -1,19 +1,35 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { cva } from 'class-variance-authority';
+import { Tooltip as TooltipPrimitive, DropdownMenu as DropdownMenuPrimitive, Tabs as TabsPrimitive, Select as SelectPrimitive, Dialog as DialogPrimitive } from 'radix-ui';
+import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
+import { Command } from 'cmdk';
 import { motion } from 'motion/react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Search, X } from 'lucide-react';
+import { cn } from '../lib/utils.js';
+import { Brand } from './brand.jsx';
 
-export function MetricCard({label,value,sub,icon:Icon,tone='mint',delta}) {
-  return <motion.article className={'metric metric-'+tone} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.28}}>
-    <div className="metric-head"><span>{label}</span>{Icon&&<span className="metric-icon"><Icon size={16}/></span>}</div>
-    <div className="metric-number">{Number(value||0).toLocaleString()}</div>
-    <div className="metric-foot"><span>{sub}</span>{delta&&<em>{delta}</em>}</div>
-  </motion.article>;
+const buttonStyles=cva('ui-button',{variants:{variant:{primary:'ui-button-primary',secondary:'ui-button-secondary',outline:'ui-button-outline',ghost:'ui-button-ghost',danger:'ui-button-danger',link:'ui-button-link'},size:{sm:'ui-button-sm',md:'ui-button-md',lg:'ui-button-lg',icon:'ui-button-icon'}},defaultVariants:{variant:'primary',size:'md'}});
+export const Button=React.forwardRef(function Button({className,variant,size,type='button',...props},ref){return <button ref={ref} type={type} className={cn(buttonStyles({variant,size}),className)} {...props}/>});
+export const IconButton=React.forwardRef(function IconButton({label,children,className,...props},ref){return <TooltipPrimitive.Provider delayDuration={350}><TooltipPrimitive.Root><TooltipPrimitive.Trigger asChild><button ref={ref} type="button" className={cn('ui-icon-button',className)} aria-label={label} {...props}>{children}</button></TooltipPrimitive.Trigger><TooltipPrimitive.Portal><TooltipPrimitive.Content className="ui-tooltip" sideOffset={7}>{label}<TooltipPrimitive.Arrow className="ui-tooltip-arrow"/></TooltipPrimitive.Content></TooltipPrimitive.Portal></TooltipPrimitive.Root></TooltipPrimitive.Provider>});
+const badgeStyles=cva('ui-badge',{variants:{tone:{neutral:'ui-badge-neutral',blue:'ui-badge-blue',success:'ui-badge-success',warning:'ui-badge-warning',danger:'ui-badge-danger',info:'ui-badge-info'}},defaultVariants:{tone:'neutral'}});
+export function Badge({tone,className,children,...props}){return <span className={cn(badgeStyles({tone}),className)} {...props}>{children}</span>}
+export function StatusIndicator({tone='neutral',children,className}){return <span className={cn('ui-status','ui-status-'+tone,className)}><i/>{children}</span>}
+export { Brand };
+export function PageHeader({eyebrow,title,description,actions,meta}){return <motion.header className="page-header" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.32,ease:[.22,1,.36,1]}}><div className="page-header-copy">{eyebrow&&<div className="page-eyebrow">{eyebrow}</div>}<h1>{title}</h1>{description&&<p>{description}</p>}</div><div className="page-header-actions">{meta}{actions}</div></motion.header>}
+export function Panel({title,description,eyebrow,action,children,className}){return <motion.section className={cn('ui-panel',className)} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{duration:.38,ease:[.22,1,.36,1]}}><header className="ui-panel-header"><div>{eyebrow&&<div className="ui-eyebrow">{eyebrow}</div>}{title&&<h2>{title}</h2>}{description&&<p>{description}</p>}</div>{action&&<div className="ui-panel-action">{action}</div>}</header>{children}</motion.section>}
+export function MetricCard({label,value,sub,icon:Icon,tone='blue',trend}){return <motion.article className={cn('ui-metric','ui-metric-'+tone)} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:.42,ease:[.22,1,.36,1]}}><div className="ui-metric-top"><span>{label}</span>{Icon&&<span className="ui-metric-icon"><Icon size={17}/></span>}</div><strong>{Number(value||0).toLocaleString()}</strong><div className="ui-metric-foot"><span>{sub}</span>{trend&&<em>{trend}</em>}</div></motion.article>}
+export function SegmentedTabs({value,onValueChange,items,ariaLabel}){return <TabsPrimitive.Root value={value} onValueChange={onValueChange} className="ui-tabs"><TabsPrimitive.List className="ui-tabs-list" aria-label={ariaLabel}>{items.map(item=><TabsPrimitive.Trigger key={item.value} value={item.value} className="ui-tabs-trigger">{item.label}</TabsPrimitive.Trigger>)}</TabsPrimitive.List></TabsPrimitive.Root>}
+export function Select({value,onValueChange,items,placeholder='Select…',className}){return <SelectPrimitive.Root value={value} onValueChange={onValueChange}><SelectPrimitive.Trigger className={cn('ui-select-trigger',className)}><SelectPrimitive.Value placeholder={placeholder}/><SelectPrimitive.Icon><ChevronDown size={14}/></SelectPrimitive.Icon></SelectPrimitive.Trigger><SelectPrimitive.Portal><SelectPrimitive.Content className="ui-select-content" position="popper" sideOffset={5}><SelectPrimitive.Viewport>{items.map(item=><SelectPrimitive.Item className="ui-select-item" value={item.value} key={item.value}><SelectPrimitive.ItemText>{item.label}</SelectPrimitive.ItemText><SelectPrimitive.ItemIndicator><Check size={14}/></SelectPrimitive.ItemIndicator></SelectPrimitive.Item>)}</SelectPrimitive.Viewport></SelectPrimitive.Content></SelectPrimitive.Portal></SelectPrimitive.Root>}
+export function Menu({trigger,children,align='end'}){return <DropdownMenuPrimitive.Root><DropdownMenuPrimitive.Trigger asChild>{trigger}</DropdownMenuPrimitive.Trigger><DropdownMenuPrimitive.Portal><DropdownMenuPrimitive.Content className="ui-menu" align={align} sideOffset={8}>{children}</DropdownMenuPrimitive.Content></DropdownMenuPrimitive.Portal></DropdownMenuPrimitive.Root>}
+export const MenuItem=DropdownMenuPrimitive.Item;
+export const MenuSeparator=DropdownMenuPrimitive.Separator;
+
+export function DataTable({columns,data,empty,getRowId,onRowClick,className}) {
+ const [sorting,setSorting]=useState([]);
+ const table=useReactTable({data,columns,state:{sorting},onSortingChange:setSorting,getCoreRowModel:getCoreRowModel(),getSortedRowModel:getSortedRowModel(),getRowId});
+ return <div className={cn('data-table-wrap',className)}><div className="table-scroll"><table className="data-table"><thead>{table.getHeaderGroups().map(group=><tr key={group.id}>{group.headers.map(header=><th key={header.id}>{header.isPlaceholder?null:header.column.getCanSort()?<button className="data-table-sort" onClick={header.column.getToggleSortingHandler()} aria-label={'Sort by '+String(header.column.columnDef.header)}>{flexRender(header.column.columnDef.header,header.getContext())}{header.column.getIsSorted()==='asc'?<ArrowUp size={12}/>:header.column.getIsSorted()==='desc'?<ArrowDown size={12}/>:<ArrowUpDown size={12}/>}</button>:flexRender(header.column.columnDef.header,header.getContext())}</th>)}</tr>)}</thead><tbody>{table.getRowModel().rows.map(row=><tr key={row.id} onClick={()=>onRowClick?.(row.original)} className={onRowClick?'data-row-clickable':''}>{row.getVisibleCells().map(cell=><td key={cell.id}>{flexRender(cell.column.columnDef.cell,cell.getContext())}</td>)}</tr>)}</tbody></table>{!data.length&&empty}</div></div>;
 }
-export function SectionHeading({eyebrow,title,description,action}) {
-  return <div className="panel-head"><div>{eyebrow&&<span className="overline">{eyebrow}</span>}<h2>{title}</h2>{description&&<p>{description}</p>}</div>{action}</div>;
-}
-export function StatusBadge({children,tone='neutral'}) {
-  return <span className={'status-badge status-'+tone}>{children}</span>;
-}
-export function Surface({as:Component='section',className='',children,...props}) {
-  return <Component className={['panel',className].filter(Boolean).join(' ')} {...props}>{children}</Component>;
+
+export function CommandPalette({open,onOpenChange,groups,onSelect}) {
+ return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}><DialogPrimitive.Portal><DialogPrimitive.Overlay className="command-overlay"/><DialogPrimitive.Content className="command-dialog"><DialogPrimitive.Title className="sr-only">Navigate CloudShield</DialogPrimitive.Title><Command label="Navigate CloudShield" className="command-root"><div className="command-search"><Search size={17}/><Command.Input placeholder="Search pages and actions…" autoFocus/><kbd>ESC</kbd></div><Command.List className="command-list"><Command.Empty>No matching destinations.</Command.Empty>{groups.map(group=><Command.Group heading={group.label} key={group.label}>{group.items.map(item=><Command.Item key={item.value} value={item.label+' '+item.value} onSelect={()=>{onSelect(item.value);onOpenChange(false)}}><item.icon size={16}/><span>{item.label}</span>{item.shortcut&&<kbd>{item.shortcut}</kbd>}</Command.Item>)}</Command.Group>)}</Command.List><div className="command-footer"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>↵</kbd> Open</span><span><kbd>esc</kbd> Close</span></div></Command><DialogPrimitive.Close className="command-close" aria-label="Close command menu"><X size={17}/></DialogPrimitive.Close></DialogPrimitive.Content></DialogPrimitive.Portal></DialogPrimitive.Root>;
 }
